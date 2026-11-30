@@ -830,6 +830,7 @@ namespace RccManager.Domain.Services
 
             pagamento.UpdatedAt = DateTime.Now;
             pagamento.LinkCancelamento = link.Href;
+            pagamento.Status = "pagamento_confirmado";
 
             await _pagamentoRepository.UpdateAsync(pagamento);
 

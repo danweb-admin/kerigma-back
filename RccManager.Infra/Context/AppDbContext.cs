@@ -33,6 +33,8 @@ public class AppDbContext : DbContext
     public DbSet<Wallet> Wallets { get; set; }
     public DbSet<WalletMovimento> WalletMovimentos { get; set; }
     public DbSet<Repasse> Repasses { get; set; }
+    public DbSet<Pagamento> Pagamentos { get; set; }
+
 
 
     public DbSet<User> Users { get; set; }

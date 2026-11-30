@@ -35,6 +35,7 @@ namespace RccManager.Domain.Responses
         public DateTime? Paid_At { get; set; }
         public PaymentMethodWebhook Payment_Method { get; set; }
         public PaymentResponseWebhook Payment_Response { get; set; }
+        public List<Link> Links { get; set; }
 
     }
 

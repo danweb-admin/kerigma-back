@@ -29,9 +29,7 @@ namespace RccManager.Application.DI
             services.AddScoped<IWalletRepository, WalletRepository>();
             services.AddScoped<IWalletMovimentoRepository, WalletMovimentoRepository>();
             services.AddScoped<IRepasseRepository, RepasseRepository>();
-
-
-
+            services.AddScoped<IPagamentoRepository, PagamentoRepository>();
 
         }
     }

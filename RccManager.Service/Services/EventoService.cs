@@ -13,6 +13,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
+using QRCoder;
 using RccManager.Domain.Dtos.Evento;
 using RccManager.Domain.Dtos.Users;
 using RccManager.Domain.Entities;
@@ -46,9 +47,10 @@ namespace RccManager.Domain.Services
         private readonly IUserRepository _userRepository;
         private readonly IMapper _mapper;
         private readonly IMD5Service _mD5Service;
+        private readonly IPagamentoRepository _pagamentoRepository;
 
 
-        public EventoService(IEventoRepository eventoRepository, IInscricaoRepository inscricaoRepository, IGrupoOracaoRepository grupoOracaoRepository, IDecanatoSetorRepository decanatoRepository, IPagSeguroService pagSeguroService, EmailQueueProducer producer, IMapper mapper, IPagamentoAsaasService pagamentoAsaasService, IHubContext<CheckinHub> hub, IEventoUsuariosRepository eventoUsuariosRepository, IEmailService emailService, IServoRepository servoRepository, WhatsAppProducer whatsAppProducer, IFinanceiroService financeiroService, IWalletService walletService, IUserRepository userRepository, IMD5Service mD5Service)
+        public EventoService(IEventoRepository eventoRepository, IInscricaoRepository inscricaoRepository, IGrupoOracaoRepository grupoOracaoRepository, IDecanatoSetorRepository decanatoRepository, IPagSeguroService pagSeguroService, EmailQueueProducer producer, IMapper mapper, IPagamentoAsaasService pagamentoAsaasService, IHubContext<CheckinHub> hub, IEventoUsuariosRepository eventoUsuariosRepository, IEmailService emailService, IServoRepository servoRepository, WhatsAppProducer whatsAppProducer, IFinanceiroService financeiroService, IWalletService walletService, IUserRepository userRepository, IMD5Service mD5Service, IPagamentoRepository pagamentoRepository)
         {
             _eventoRepository = eventoRepository;
             _inscricaoRepository = inscricaoRepository;
@@ -67,6 +69,8 @@ namespace RccManager.Domain.Services
             _walletService = walletService;
             _userRepository = userRepository;
             _mD5Service = mD5Service;
+            _pagamentoRepository = pagamentoRepository;
+
         }
 
         public async Task<HttpResponse> Create(EventoDto dto, Guid userId)
@@ -307,6 +311,8 @@ namespace RccManager.Domain.Services
                     inscricao_.QRCodeCopiaCola = qrCode.Qr_Codes?.FirstOrDefault()?.Text;
                     inscricao_.LinkQrCodePNG = qrCode.Qr_Codes?.FirstOrDefault()?.Links?.FirstOrDefault(l => l.Rel == "QRCODE.PNG")?.Href;
                     inscricao_.LinkQrCodeBase64 = qrCode.QrCodeBase64;
+
+              
                 }
 
                 if (inscricao.TipoPagamento == "cartao")
@@ -359,6 +365,45 @@ namespace RccManager.Domain.Services
                 var camposValores = _mapper.Map<InscricaoCampoValores>(item);
                 await _inscricaoRepository.InsertCamposDinamicos(camposValores);
                 
+            }
+
+            if (result != null && (result.TipoPagamento == "pix" || result.TipoPagamento == "cartao")) 
+            {
+                string linkPagamento = string.Empty;
+                string copiaCola = string.Empty;
+                string pngBase64 = string.Empty;
+
+
+                if (result.TipoPagamento == "pix")
+                {
+                    linkPagamento = result.LinkQrCodePNG;
+                    copiaCola = result.QRCodeCopiaCola;
+                    pngBase64 = result.LinkQrCodeBase64;
+                }
+
+                if (result.TipoPagamento == "cartao")
+                {
+                    linkPagamento = result.LinkPgtoCartao;
+                }
+
+                
+                var pagamento = new Pagamento
+                {
+                    Id = Guid.NewGuid(),
+                    InscricaoId = result.Id,
+                    Active = true,
+                    CreatedAt  = DateTime.Now,
+                    DataCriacao = DateTime.Now,
+                    LinkPagamento = result.TipoPagamento == "cartao" ? result.LinkPgtoCartao : string.Empty,
+                    DataExpiracao = DateTime.Now.AddHours(3),
+                    LinkQrCodeBase64 = result.TipoPagamento == "pix" ? result.LinkQrCodeBase64 : string.Empty,
+                    LinkQrCodePNG = result.TipoPagamento == "pix" ? result.LinkQrCodePNG : string.Empty,
+                    Status = result.Status,
+                    TipoPagamento = result.TipoPagamento
+                    
+                };
+
+                await _pagamentoRepository.AddAsync(pagamento);
             }
 
             if (result == null)
@@ -585,6 +630,7 @@ namespace RccManager.Domain.Services
         public async Task<ValidationResult> EventosWebhook(string response)
         {
             var financeira = Environment.GetEnvironmentVariable("Financeira");
+            ChargeWebhook charge = new ChargeWebhook();
             PagSeguroWebhook webhookPagSeguro = new PagSeguroWebhook();
 
             Inscricao inscricao = new Inscricao();
@@ -643,7 +689,7 @@ namespace RccManager.Domain.Services
                 //if (inscricao.Status == "pagamento_confirmado")
                 //    return ValidationResult.Success;
 
-                var charge = webhookPagSeguro.Charges.First();
+                charge = webhookPagSeguro.Charges.First();
 
                 if (charge.Status != "PAID")
                     return new ValidationResult("❌ Erro no processamento do pagamento.");
@@ -665,6 +711,7 @@ namespace RccManager.Domain.Services
             try
             {
                 await _financeiroService.RegistrarFinanceiro(inscricao, webhookPagSeguro);
+                await AtualizarLinkCancelamento(inscricao,charge.Links);
             }
             catch (System.Exception ex)
             {
@@ -752,6 +799,31 @@ namespace RccManager.Domain.Services
             
             await _financeiroService.LiberarRecebimentosCartao();
             
+        }
+
+        private async Task AtualizarLinkCancelamento(Inscricao inscricao, List<Link> links)
+        {
+            var link = links?.FirstOrDefault(l => l.Rel == "CHARGE.CANCEL");
+
+            if (link == null)
+            {
+                Console.WriteLine($"❌ Erro na Atualizacao do Link de Cancelamento - {inscricao.CodigoInscricao}" );
+                return;
+            }
+
+            var pagamento = await _pagamentoRepository.GetByInscricaoIdAsync(inscricao.Id);
+
+            if (pagamento == null)
+            {
+                Console.WriteLine($"❌ Erro na Atualizacao do Link de Cancelamento - PAGAMENTO - {inscricao.CodigoInscricao}" );
+                return;
+            }
+
+            pagamento.UpdatedAt = DateTime.Now;
+            pagamento.LinkCancelamento = link.Href;
+
+            await _pagamentoRepository.UpdateAsync(pagamento);
+
         }
 
         public async Task<InscricaoDto> ConsultaInscricao(Guid eventoId, string cpf)

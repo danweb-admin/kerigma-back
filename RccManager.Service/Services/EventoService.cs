@@ -611,6 +611,15 @@ namespace RccManager.Domain.Services
                     Console.WriteLine($"Inscricao: {item.CodigoInscricao}, Nome: {item.Nome}, Email: {item.Email}, Valor: {item.ValorInscricao}");
                     item.Status = "pagamento_expirado";
                     await _inscricaoRepository.Update(item);
+                    var pagamento = await _pagamentoRepository.GetByInscricaoIdAsync(item.Id);
+                    if (pagamento != null)
+                    {
+                        pagamento.Status = "pagamento_expirado";
+                        pagamento.UpdatedAt = DateTime.Now;
+
+                        await _pagamentoRepository.UpdateAsync(pagamento);
+                    }
+                    
                 }
                 
                 

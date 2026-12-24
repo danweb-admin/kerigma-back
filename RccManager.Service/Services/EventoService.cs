@@ -520,6 +520,79 @@ namespace RccManager.Domain.Services
             return ValidationResult.Success;
         }
 
+        public async Task<ValidationResult> GerarNovoLinkPagamento(string codigoInscricao)
+        {
+            var inscricao = await _inscricaoRepository.GetByCodigo(codigoInscricao);
+
+            if (inscricao == null)
+                throw new WebException("Inscrição não encontrado!");
+
+            var dto = _mapper.Map<InscricaoDto>(inscricao);
+
+            if (inscricao.TipoPagamento == "pix")
+            {
+                var qrCode = await _pagSeguroService.GerarLinkPagamentoAsync(dto);
+
+                if (qrCode == null)
+                    throw new WebException("Houve um problema para gerar QRCode do pagamento da inscrição!");
+
+                inscricao.QRCodeCopiaCola = qrCode.Qr_Codes?.FirstOrDefault()?.Text;
+                inscricao.LinkQrCodePNG = qrCode.Qr_Codes?.FirstOrDefault()?.Links?.FirstOrDefault(l => l.Rel == "QRCODE.PNG")?.Href;
+                inscricao.LinkQrCodeBase64 = qrCode.QrCodeBase64; 
+            }
+
+            if (inscricao.TipoPagamento == "cartao")
+            {
+                var cobranca = await _pagSeguroService.GerarPagamentoCartaoAsync(dto);
+
+                inscricao.LinkPgtoCartao = cobranca.Links.First(l => l.Rel == "PAY").Href;
+            }
+
+            inscricao.Status = "pendente";
+
+            var result = await _inscricaoRepository.Update(inscricao);
+
+            string linkPagamento = string.Empty;
+            string copiaCola = string.Empty;
+            string pngBase64 = string.Empty;
+
+
+            if (result.TipoPagamento == "pix")
+            {
+                linkPagamento = result.LinkQrCodePNG;
+                copiaCola = result.QRCodeCopiaCola;
+                pngBase64 = result.LinkQrCodeBase64;
+            }
+
+            if (result.TipoPagamento == "cartao")
+            {
+                linkPagamento = result.LinkPgtoCartao;
+            }
+
+                
+            var pagamento = new Pagamento
+            {
+                Id = Guid.NewGuid(),
+                InscricaoId = result.Id,
+                Active = true,
+                CreatedAt  = DateTime.Now,
+                DataCriacao = DateTime.Now,
+                LinkPagamento = result.TipoPagamento == "cartao" ? result.LinkPgtoCartao : string.Empty,
+                DataExpiracao = DateTime.Now.AddHours(3),
+                LinkQrCodeBase64 = result.TipoPagamento == "pix" ? result.LinkQrCodeBase64 : string.Empty,
+                LinkQrCodePNG = result.TipoPagamento == "pix" ? result.LinkQrCodePNG : string.Empty,
+                Status = result.Status,
+                TipoPagamento = result.TipoPagamento
+                    
+            };
+
+            await _pagamentoRepository.AddAsync(pagamento);
+
+            return ValidationResult.Success;
+
+
+        }
+
         public async Task<ValidationResult> IsentarInscricao(string codigoInscricao)
         {
             var inscricao = await _inscricaoRepository.GetByCodigo(codigoInscricao);

@@ -234,6 +234,28 @@ namespace RccManager.API.Controllers
 
         }
 
+        [HttpGet("novo-link-pagamento")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GerarNovoLink([FromQuery] string codigoInscricao)
+        {
+            try
+            {
+                var inscricao_ = await _eventoService.GerarNovoLinkPagamento(codigoInscricao);
+
+                return Ok(inscricao_);
+            }
+            catch (ValidateByNameException ex)
+            {
+                return BadRequest(new Models.ValidationResult { Code = "400", Message = ex.Message, PropertyName = ex.Source });
+            }
+            catch (WebException ex)
+            {
+
+                return BadRequest(new Models.ValidationResult { Code = "400", Message = ex.Message, PropertyName = ex.Source });
+            }
+
+        }
+
         [HttpGet("verifica-status")]
         [AllowAnonymous]
         public async Task<IActionResult> VerificaStatus([FromQuery] string codigoInscricao)

@@ -60,7 +60,18 @@ namespace RccManager.Service.MQ
 
                             if (message != null)
                             {
-                                await EnviarEmailPagamentoConfirmado(message);
+                                if (message.NovoLinkPagamento)
+                                {
+                                    await EnviarEmailNovoLinkPagamento(message);
+                                    Console.WriteLine($"✅ NOVO LINK DE PAGAMENTO: {message.Email}");
+                                }
+                                else
+                                {
+                                    await EnviarEmailPagamentoConfirmado(message);
+                                    Console.WriteLine($"✅ PAGAMENTO CONFIRMADO: {message.Email}");
+
+                                }
+
                                 await _channel.BasicAckAsync(ea.DeliveryTag, false);
                                 Console.WriteLine($"✅ Email enviado com sucesso para: {message.Email}");
                             }
@@ -221,6 +232,102 @@ namespace RccManager.Service.MQ
                 Console.WriteLine($"Stack Trace: {ex.StackTrace}");
                 throw; // Re-throw para que a mensagem seja reprocessada
             }
+        }
+
+        private async Task EnviarEmailNovoLinkPagamento(InscricaoMQResponse inscricao)
+        {
+            try
+            {
+                var smtpServer = Environment.GetEnvironmentVariable("SmtpServer");
+                var porta = Environment.GetEnvironmentVariable("Port");
+                var senderEmail = Environment.GetEnvironmentVariable("SenderEmail");
+                var senderPassword = Environment.GetEnvironmentVariable("SenderPassword");
+
+                // Validar variáveis de ambiente
+                if (string.IsNullOrEmpty(smtpServer) || string.IsNullOrEmpty(porta) ||
+                    string.IsNullOrEmpty(senderEmail) || string.IsNullOrEmpty(senderPassword))
+                {
+                    throw new InvalidOperationException("Variáveis de ambiente SMTP não configuradas corretamente");
+                }
+
+                var nomeOrganizacao = "Kerigma Eventos";
+                var logoUrl = "https://res.cloudinary.com/dgcpvxvcj/image/upload/v1774819269/Fotos%20Eventos/Logo_Kerigma_Eventos.png";
+
+                string templatePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Templates", "email-novo-link-pagamento.html");
+                
+                if (!File.Exists(templatePath))
+                {
+                    throw new FileNotFoundException($"Template não encontrado: {templatePath}");
+                }
+
+                var valorTexto = inscricao.Status == "isento" ? "Isento" : $"R$ {inscricao.ValorInscricao:F2}".Replace(".", ",");
+
+                Utils.GerarQrCodePNG(inscricao.CodigoInscricao);
+
+                var urlQrCode = $"https://backend.kerigma-eventos.online/qrcodes/{inscricao.CodigoInscricao}.png";
+
+                string html = await File.ReadAllTextAsync(templatePath);
+
+                html = html
+                    .Replace("{{NOME}}", inscricao.Nome)
+                    .Replace("{{CODIGO_INSCRICAO}}", inscricao.CodigoInscricao)
+                    .Replace("{{VALOR}}", valorTexto)
+                    .Replace("{{NOME_EVENTO}}", inscricao.NomeEvento)
+                    .Replace("{{LOGO_URL}}", logoUrl)
+                    .Replace("{{NOME_ORGANIZACAO}}", nomeOrganizacao)
+                    .Replace("{{LINK_PAGAMENTO}}", nomeOrganizacao);
+                    
+
+                using var smtp = new SmtpClient(smtpServer, int.Parse(porta))
+                {
+                    EnableSsl = true,
+                    UseDefaultCredentials = false,
+                    Credentials = new NetworkCredential(senderEmail, senderPassword),
+                    Timeout = 30000 // 30 segundos
+                };
+
+                
+
+                var message = new MailMessage
+                {
+                    From = new MailAddress(senderEmail,"Kerigma Eventos - Eventos"),
+                    Subject = $"Novo Link para Pagamento!  {inscricao.NomeEvento} - {inscricao.CodigoInscricao}",
+                    Body = html,
+                    IsBodyHtml = true
+                };
+
+                message.To.Add(inscricao.Email);
+
+                await smtp.SendMailAsync(message);
+                
+                Console.WriteLine($"📧 Email enviado com o NOVO LINK com sucesso para {inscricao.Email}, {inscricao.Nome}");
+            }
+            catch (SmtpException smtpEx)
+            {
+                Console.WriteLine($"❌ Erro SMTP: {smtpEx.Message}");
+                Console.WriteLine($"Status Code: {smtpEx.StatusCode}");
+                throw; // Re-throw para que a mensagem seja reprocessada
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ Erro ao enviar email: {ex.Message}");
+                Console.WriteLine($"Stack Trace: {ex.StackTrace}");
+                throw; // Re-throw para que a mensagem seja reprocessada
+            }
+        }
+
+        private async Task<string> LerTemplate(string nomeArquivo)
+        {
+            var caminho = Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory,
+                "Templates",
+                nomeArquivo
+            );
+
+            if (!File.Exists(caminho))
+                throw new FileNotFoundException($"Template não encontrado: {caminho}");
+
+            return await File.ReadAllTextAsync(caminho);
         }
     }
 }

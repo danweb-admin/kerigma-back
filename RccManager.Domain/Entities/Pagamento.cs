@@ -19,6 +19,7 @@ namespace RccManager.Domain.Entities
         public DateTime DataCriacao { get; set; }
         public DateTime? DataExpiracao { get; set; }
         public DateTime? DataPagamento { get; set; }
+        public DateTime? DataCancelamento { get; set; }
 
         public virtual Inscricao Inscricao { get; set; }
     }

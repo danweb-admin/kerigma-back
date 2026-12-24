@@ -15,6 +15,7 @@ namespace RccManager.Domain.Responses
         public string Local { get; set; }
         public string OrganizadorNome { get; set; }
         public string Status { get; set; }
+        public bool NovoLinkPagamento { get; set; }
 
     }
 }

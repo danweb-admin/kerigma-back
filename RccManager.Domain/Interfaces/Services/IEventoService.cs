@@ -25,6 +25,7 @@ namespace RccManager.Domain.Interfaces.Services
         Task<ValidationResult> ReenvioComprovante(string codigoInscricao, string email);
         Task<ValidationResult> IsentarInscricao(string codigoInscricao);
         Task<ValidationResult> RemoverInscricao(string codigoInscricao);
+        Task<ValidationResult> GerarNovoLinkPagamento(string codigoInscricao);
         Task<string> VerificaStatus(string codigoInscricao);
         Task<IEnumerable<InscricaoDto>> GetAllInscricoesByEvento(Guid eventoId);
         Task<HttpResponse> FazerCheckin(string codigoInscricao);

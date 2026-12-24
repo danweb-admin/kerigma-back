@@ -1,0 +1,159 @@
+﻿<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Novo Link de Pagamento</title>
+</head>
+
+<body style="margin:0; padding:0; font-family:Arial, sans-serif; background:#f4f4f7;">
+
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7; padding:30px 0;">
+        <tr>
+            <td align="center">
+
+                <table width="600" cellpadding="0" cellspacing="0"
+                       style="background:#ffffff; border-radius:8px; overflow:hidden;">
+
+                    <!-- HEADER -->
+                    <tr>
+                        <td style="background:#4b2a70; padding:25px;" align="center">
+                            <img src="{{LOGO_URL}}" width="140" alt="Logo"
+                                 style="display:block; margin-bottom:8px;" />
+
+                            <p style="color:#ffffff; margin:0; font-size:18px; font-weight:bold;">
+                                {{NOME_ORGANIZACAO}}
+                            </p>
+                        </td>
+                    </tr>
+
+                    <!-- SAUDAÇÃO -->
+                    <tr>
+                        <td style="padding:30px;">
+                            <h2 style="color:#333; margin-top:0;">
+                                Olá, {{NOME}}!
+                            </h2>
+
+                            <p style="font-size:15px; color:#444; line-height:1.6;">
+                                Estamos entrando em contato para disponibilizar um
+                                <strong>novo link de pagamento</strong> referente à sua
+                                inscrição no evento <strong>{{NOME_EVENTO}}</strong>.
+                            </p>
+
+                            <p style="font-size:15px; color:#444; line-height:1.6;">
+                                O link de pagamento anterior expirou ou não foi concluído.
+                                Para garantir sua participação, basta acessar o novo link
+                                abaixo e finalizar o pagamento.
+                            </p>
+                        </td>
+                    </tr>
+
+                    <!-- AVISO -->
+                    <tr>
+                        <td style="padding:0 30px 20px;">
+                            <table width="100%" cellpadding="0" cellspacing="0"
+                                   style="background:#fff8e5; border-left:4px solid #ffc107;">
+                                <tr>
+                                    <td style="padding:15px; font-size:14px; color:#664d03; line-height:1.5;">
+                                        <strong>Atenção!</strong><br />
+                                        Sua inscrição ainda está aguardando a confirmação
+                                        do pagamento. Ela será confirmada após a aprovação
+                                        da transação.
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- DADOS DA INSCRIÇÃO -->
+                    <tr>
+                        <td style="padding:10px 30px 25px;">
+                            <h3 style="color:#333; margin-top:0;">
+                                Dados da inscrição
+                            </h3>
+
+                            <p style="font-size:14px; color:#444;">
+                                <strong>Evento:</strong> {{NOME_EVENTO}}
+                            </p>
+
+                            <p style="font-size:14px; color:#444;">
+                                <strong>Participante:</strong> {{NOME}}
+                            </p>
+
+                            <p style="font-size:14px; color:#444;">
+                                <strong>Código da inscrição:</strong> {{CODIGO_INSCRICAO}}
+                            </p>
+
+                            <p style="font-size:14px; color:#444;">
+                                <strong>Valor:</strong> {{VALOR}}
+                            </p>
+                        </td>
+                    </tr>
+
+                    <!-- BOTÃO PAGAMENTO -->
+                    <tr>
+                        <td align="center" style="padding:10px 30px 35px;">
+
+                            <p style="font-size:15px; color:#444; margin-bottom:20px;">
+                                Clique no botão abaixo para acessar seu novo link de pagamento:
+                            </p>
+
+                            <a href="{{LINK_PAGAMENTO}}"
+                               target="_blank"
+                               style="display:inline-block;
+                                      background:#4b2a70;
+                                      color:#ffffff;
+                                      text-decoration:none;
+                                      padding:16px 35px;
+                                      border-radius:6px;
+                                      font-size:16px;
+                                      font-weight:bold;">
+                                REALIZAR PAGAMENTO
+                            </a>
+
+                            <p style="font-size:12px; color:#888; margin-top:20px; line-height:1.5;">
+                                Caso o botão não funcione, copie e cole o endereço abaixo
+                                no navegador:
+                                <br /><br />
+                                <a href="{{LINK_PAGAMENTO}}"
+                                   style="color:#0069d9; word-break:break-all;">
+                                    {{LINK_PAGAMENTO}}
+                                </a>
+                            </p>
+
+                        </td>
+                    </tr>
+
+                    <!-- MENSAGEM FINAL -->
+                    <tr>
+                        <td style="padding:0 30px 30px;">
+                            <hr style="border:0; border-top:1px solid #e0e0e0;" />
+
+                            <p style="font-size:14px; color:#444; line-height:1.6;">
+                                Estamos felizes com seu interesse em participar deste evento!
+                                Caso já tenha realizado o pagamento, por favor, desconsidere
+                                esta mensagem.
+                            </p>
+
+                            <p style="font-size:14px; color:#444;">
+                                Deus abençoe!
+                            </p>
+                        </td>
+                    </tr>
+
+                    <!-- FOOTER -->
+                    <tr>
+                        <td style="background:#fafafa; padding:20px; text-align:center;
+                                   color:#777; font-size:12px;">
+                            {{NOME_ORGANIZACAO}} — Este é um e-mail automático,
+                            por favor não responda.
+                        </td>
+                    </tr>
+
+                </table>
+            </td>
+        </tr>
+    </table>
+
+</body>
+</html>

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using RccManager.Domain.Entities;
+using RccManager.Domain.Interfaces.Repositories;
 using RccManager.Domain.Responses;
 using RccManager.Service.Helper;
 
@@ -16,10 +17,13 @@ namespace RccManager.Service.MQ
     {
         private readonly RabbitMQConnection _rmq;
         private IChannel _channel;
+        private readonly IInscricaoRepository _inscricaoRepository;
 
-        public RabbitMQEmailConsumer(RabbitMQConnection rmq)
+
+        public RabbitMQEmailConsumer(RabbitMQConnection rmq, IInscricaoRepository inscricaoRepository)
         {
             _rmq = rmq;
+            _inscricaoRepository = inscricaoRepository;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -243,55 +247,129 @@ namespace RccManager.Service.MQ
                 var senderEmail = Environment.GetEnvironmentVariable("SenderEmail");
                 var senderPassword = Environment.GetEnvironmentVariable("SenderPassword");
 
-                // Validar variáveis de ambiente
-                if (string.IsNullOrEmpty(smtpServer) || string.IsNullOrEmpty(porta) ||
-                    string.IsNullOrEmpty(senderEmail) || string.IsNullOrEmpty(senderPassword))
+                if (string.IsNullOrEmpty(smtpServer) ||
+                    string.IsNullOrEmpty(porta) ||
+                    string.IsNullOrEmpty(senderEmail) ||
+                    string.IsNullOrEmpty(senderPassword))
                 {
-                    throw new InvalidOperationException("Variáveis de ambiente SMTP não configuradas corretamente");
+                    throw new InvalidOperationException(
+                        "Variáveis de ambiente SMTP não configuradas corretamente");
                 }
+
+                var insc = await _inscricaoRepository.GetByCodigo(inscricao.CodigoInscricao);
 
                 var nomeOrganizacao = "Kerigma Eventos";
+
                 var logoUrl = "https://res.cloudinary.com/dgcpvxvcj/image/upload/v1774819269/Fotos%20Eventos/Logo_Kerigma_Eventos.png";
 
-                string templatePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Templates", "email-novo-link-pagamento.html");
-                
+                // Caminho dos templates
+                var templateDirectory = Path.Combine(
+                    AppDomain.CurrentDomain.BaseDirectory,
+                    "Templates"
+                );
+
+                // Carrega template principal
+                var templatePath = Path.Combine(
+                    templateDirectory,
+                    "email-novo-link-pagamento.html"
+                );
+
                 if (!File.Exists(templatePath))
-                {
                     throw new FileNotFoundException($"Template não encontrado: {templatePath}");
-                }
-
-                var valorTexto = inscricao.Status == "isento" ? "Isento" : $"R$ {inscricao.ValorInscricao:F2}".Replace(".", ",");
-
-                Utils.GerarQrCodePNG(inscricao.CodigoInscricao);
-
-                var urlQrCode = $"https://backend.kerigma-eventos.online/qrcodes/{inscricao.CodigoInscricao}.png";
 
                 string html = await File.ReadAllTextAsync(templatePath);
 
-                html = html
-                    .Replace("{{NOME}}", inscricao.Nome)
-                    .Replace("{{CODIGO_INSCRICAO}}", inscricao.CodigoInscricao)
-                    .Replace("{{VALOR}}", valorTexto)
-                    .Replace("{{NOME_EVENTO}}", inscricao.NomeEvento)
-                    .Replace("{{LOGO_URL}}", logoUrl)
-                    .Replace("{{NOME_ORGANIZACAO}}", nomeOrganizacao)
-                    .Replace("{{LINK_PAGAMENTO}}", nomeOrganizacao);
-                    
+                // Formatação do valor
+                var valorTexto = inscricao.Status == "isento"
+                    ? "Isento"
+                    : $"R$ {inscricao.ValorInscricao:F2}".Replace(".", ",");
 
+                // Carrega bloco correspondente ao tipo de pagamento
+                string blocoPagamento;
+
+                if (string.Equals(
+                    insc.TipoPagamento,
+                    "PIX",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    var caminhoPix = Path.Combine(
+                        templateDirectory,
+                        "blocos",
+                        "pagamento-pix.html"
+                    );
+
+                    if (!File.Exists(caminhoPix))
+                        throw new FileNotFoundException($"Template PIX não encontrado: {caminhoPix}");
+
+                    if (string.IsNullOrWhiteSpace(insc.LinkQrCodePNG) ||
+                        string.IsNullOrWhiteSpace(insc.QRCodeCopiaCola))
+                    {
+                        throw new InvalidOperationException(
+                            "Dados do pagamento PIX não encontrados.");
+                    }
+
+                    blocoPagamento = await File.ReadAllTextAsync(caminhoPix);
+
+                    blocoPagamento = blocoPagamento
+                        .Replace("{{QRCODE_URL}}", WebUtility.HtmlEncode(insc.LinkQrCodePNG))
+                        .Replace("{{PIX_COPIA_COLA}}", WebUtility.HtmlEncode(insc.QRCodeCopiaCola));
+                }
+                else if (string.Equals(
+                    insc.TipoPagamento,
+                    "CARTAO",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    var caminhoCartao = Path.Combine(
+                        templateDirectory,
+                        "blocos",
+                        "pagamento-cartao.html"
+                    );
+
+                    if (!File.Exists(caminhoCartao))
+                        throw new FileNotFoundException($"Template cartão não encontrado: {caminhoCartao}");
+
+                    if (string.IsNullOrWhiteSpace(insc.LinkPgtoCartao))
+                    {
+                        throw new InvalidOperationException(
+                            "Link de pagamento com cartão não encontrado.");
+                    }
+
+                    blocoPagamento = await File.ReadAllTextAsync(caminhoCartao);
+
+                    blocoPagamento = blocoPagamento.Replace(
+                        "{{LINK_PAGAMENTO}}",
+                        WebUtility.HtmlEncode(insc.LinkPgtoCartao)
+                    );
+                }
+                else
+                {
+                    throw new InvalidOperationException(
+                        $"Tipo de pagamento não suportado: {insc.TipoPagamento}");
+                }
+
+                // Substitui os campos do template principal
+                html = html
+                    .Replace("{{NOME}}", WebUtility.HtmlEncode(inscricao.Nome ?? ""))
+                    .Replace("{{CODIGO_INSCRICAO}}", WebUtility.HtmlEncode(inscricao.CodigoInscricao ?? ""))
+                    .Replace("{{VALOR}}", valorTexto)
+                    .Replace("{{NOME_EVENTO}}", WebUtility.HtmlEncode(inscricao.NomeEvento ?? ""))
+                    .Replace("{{LOGO_URL}}", WebUtility.HtmlEncode(logoUrl))
+                    .Replace("{{NOME_ORGANIZACAO}}", WebUtility.HtmlEncode(nomeOrganizacao))
+                    .Replace("{{BLOCO_PAGAMENTO}}", blocoPagamento);
+
+                // Envio do e-mail
                 using var smtp = new SmtpClient(smtpServer, int.Parse(porta))
                 {
                     EnableSsl = true,
                     UseDefaultCredentials = false,
                     Credentials = new NetworkCredential(senderEmail, senderPassword),
-                    Timeout = 30000 // 30 segundos
+                    Timeout = 30000
                 };
 
-                
-
-                var message = new MailMessage
+                using var message = new MailMessage
                 {
-                    From = new MailAddress(senderEmail,"Kerigma Eventos - Eventos"),
-                    Subject = $"Novo Link para Pagamento!  {inscricao.NomeEvento} - {inscricao.CodigoInscricao}",
+                    From = new MailAddress(senderEmail, "Kerigma Eventos - Eventos"),
+                    Subject = $"Novo Link para Pagamento! {inscricao.NomeEvento} - {inscricao.CodigoInscricao}",
                     Body = html,
                     IsBodyHtml = true
                 };
@@ -299,20 +377,21 @@ namespace RccManager.Service.MQ
                 message.To.Add(inscricao.Email);
 
                 await smtp.SendMailAsync(message);
-                
-                Console.WriteLine($"📧 Email enviado com o NOVO LINK com sucesso para {inscricao.Email}, {inscricao.Nome}");
+
+                Console.WriteLine(
+                    $"Email enviado com sucesso para {inscricao.Email}, {inscricao.Nome}");
             }
             catch (SmtpException smtpEx)
             {
-                Console.WriteLine($"❌ Erro SMTP: {smtpEx.Message}");
+                Console.WriteLine($"Erro SMTP: {smtpEx.Message}");
                 Console.WriteLine($"Status Code: {smtpEx.StatusCode}");
-                throw; // Re-throw para que a mensagem seja reprocessada
+                throw;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"❌ Erro ao enviar email: {ex.Message}");
+                Console.WriteLine($"Erro ao enviar email: {ex.Message}");
                 Console.WriteLine($"Stack Trace: {ex.StackTrace}");
-                throw; // Re-throw para que a mensagem seja reprocessada
+                throw;
             }
         }
 

@@ -413,7 +413,7 @@ namespace RccManager.Domain.Services
             {
                 var insc = await _inscricaoRepository.GetByCodigo(inscricao.CodigoInscricao);
 
-                var inscricaoMQ = ConvertInscricaoMQ(insc);
+                var inscricaoMQ = ConvertInscricaoMQ(insc, false);
 
                 inscricaoMQ.Email = insc.Email;
 
@@ -507,7 +507,7 @@ namespace RccManager.Domain.Services
             if (inscricao == null)
                 throw new WebException("Inscrição não encontrado!");
 
-            var inscricaoMQ = ConvertInscricaoMQ(inscricao);
+            var inscricaoMQ = ConvertInscricaoMQ(inscricao, false);
 
             inscricaoMQ.Email = email;
 
@@ -588,6 +588,11 @@ namespace RccManager.Domain.Services
 
             await _pagamentoRepository.AddAsync(pagamento);
 
+            var inscricaoMQ = ConvertInscricaoMQ(inscricao, true);
+
+            await _producer.PublishEmail(inscricaoMQ);
+
+
             return ValidationResult.Success;
 
 
@@ -600,7 +605,7 @@ namespace RccManager.Domain.Services
             if (inscricao == null)
                 throw new WebException("Inscrição não encontrado!");
 
-            var inscricaoMQ = ConvertInscricaoMQ(inscricao);
+            var inscricaoMQ = ConvertInscricaoMQ(inscricao, false);
 
             inscricao.Status = "isento";
 
@@ -802,7 +807,7 @@ namespace RccManager.Domain.Services
             }
             
 
-            var inscricaoMQ = ConvertInscricaoMQ(inscricao);
+            var inscricaoMQ = ConvertInscricaoMQ(inscricao, false);
 
             await _producer.PublishEmail(inscricaoMQ);
 
@@ -1117,7 +1122,7 @@ namespace RccManager.Domain.Services
             return telefone;
         }
 
-        private InscricaoMQResponse ConvertInscricaoMQ(Inscricao inscricao) 
+        private InscricaoMQResponse ConvertInscricaoMQ(Inscricao inscricao, bool novoLinkPagamento) 
         {
             var retorno = new InscricaoMQResponse
             {
@@ -1132,7 +1137,8 @@ namespace RccManager.Domain.Services
                 OrganizadorNome = inscricao.Evento.OrganizadorNome,
                 Local = formatarLocal(inscricao.Evento.Local),
                 Status = inscricao.Status,
-                Telefone = inscricao.Telefone
+                Telefone = inscricao.Telefone,
+                NovoLinkPagamento = novoLinkPagamento
             };
 
             return retorno;

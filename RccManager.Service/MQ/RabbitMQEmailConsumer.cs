@@ -294,8 +294,7 @@ namespace RccManager.Service.MQ
                 {
                     var caminhoPix = Path.Combine(
                         templateDirectory,
-                        "blocos",
-                        "pagamento-pix.html"
+                        "bloco-pagamento-pix.html"
                     );
 
                     if (!File.Exists(caminhoPix))
@@ -321,8 +320,7 @@ namespace RccManager.Service.MQ
                 {
                     var caminhoCartao = Path.Combine(
                         templateDirectory,
-                        "blocos",
-                        "pagamento-cartao.html"
+                        "bloco-pagamento-cartao.html"
                     );
 
                     if (!File.Exists(caminhoCartao))

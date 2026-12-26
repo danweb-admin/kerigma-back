@@ -293,6 +293,7 @@ namespace RccManager.Domain.Services
 
             inscricao_.CreatedAt = DateTime.Now;
             inscricao_.Status = "pendente";
+            inscricao_.DataExpiracao = DateTime.Now;
 
             if (financeira == "PagSeguro")
             {
@@ -549,6 +550,7 @@ namespace RccManager.Domain.Services
             }
 
             inscricao.Status = "pendente";
+            inscricao.DataExpiracao = DateTime.Now;
 
             var result = await _inscricaoRepository.Update(inscricao);
 

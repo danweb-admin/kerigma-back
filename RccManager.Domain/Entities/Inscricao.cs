@@ -32,6 +32,8 @@ namespace RccManager.Domain.Entities
         public decimal TaxaFinanceira { get; set; }
         public DateTime? DataLiberacao { get; set; }
         public string NSU { get; set; }
+        public DateTime? DataExpiracao { get; set; }
+
         public virtual Evento Evento { get; set; }
         public virtual Financeiro Financeiro { get; set; }
 

@@ -44,7 +44,7 @@ namespace RccManager.Infra.Repositories
 
         public async Task<IEnumerable<Inscricao>> GetAllPending(DateTime dataBase)
         {
-            return await dbSet.Where(x => x.CreatedAt <= dataBase && x.Status == "pendente").ToListAsync();
+            return await dbSet.Where(x => x.DataExpiracao <= dataBase && x.Status == "pendente").ToListAsync();
         }
 
         public async Task<Inscricao> GetByCodigo(string codigoInscricao)

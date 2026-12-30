@@ -21,6 +21,8 @@ using System;
 using Hangfire;
 using RccManager.API.Filter;
 using RccManager.Service.Job;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +36,17 @@ builder.Services.AddStackExchangeRedisCache(o =>
 {
     o.InstanceName = "instance";
     o.Configuration = $"{redisHost}:{redisPort}";
+});
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor |
+        ForwardedHeaders.XForwardedProto;
+
+    options.KnownProxies.Add(
+        IPAddress.Parse("172.18.0.12")
+    );
 });
 
 builder.Services.AddHttpClient<IWhatsAppService, WhatsAppService>(client =>
@@ -225,6 +238,8 @@ app.UseCors("AppCors");
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.UseForwardedHeaders();
+
 app.Use(async (context, next) =>
 {
     var inicio = DateTime.UtcNow;
@@ -234,26 +249,61 @@ app.Use(async (context, next) =>
     {
         await next();
     }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"ERRO NA REQUISIÇÃO: {ex.Message}");
+
+        throw;
+    }
     finally
     {
         cronometro.Stop();
 
         var brasilHora = inicio.AddHours(-3);
 
-        var ip = context.Connection.RemoteIpAddress?.ToString();
+        var ip = context.Connection.RemoteIpAddress?.ToString()
+                 ?? "IP desconhecido";
+
+        // Remove o prefixo IPv4 mapeado em IPv6
+        if (ip.StartsWith("::ffff:"))
+            ip = ip.Replace("::ffff:", "");
 
         var metodo = context.Request.Method;
         var caminho = context.Request.Path;
+        var query = context.Request.QueryString;
         var status = context.Response.StatusCode;
         var tempo = cronometro.ElapsedMilliseconds;
 
-        Console.WriteLine(
+        var userAgent = context.Request.Headers["User-Agent"].ToString();
+
+        var mensagem =
             $"[{brasilHora:yyyy-MM-dd HH:mm:ss}] " +
             $"IP: {ip} | " +
-            $"{metodo} {caminho} | " +
+            $"{metodo} {caminho}{query} | " +
             $"Status: {status} | " +
-            $"Tempo: {tempo}ms"
-        );
+            $"Tempo: {tempo}ms | " +
+            $"User-Agent: {userAgent}";
+
+        if (status >= 500)
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+        }
+        else if (status >= 400)
+        {
+            Console.ForegroundColor = ConsoleColor.Yellow;
+        }
+        else if (tempo >= 3000)
+        {
+            Console.ForegroundColor = ConsoleColor.DarkYellow;
+        }
+        else
+        {
+            Console.ForegroundColor = ConsoleColor.Green;
+        }
+
+        Console.WriteLine(mensagem);
+
+        Console.ResetColor();
     }
 });
 

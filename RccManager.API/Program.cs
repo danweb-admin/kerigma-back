@@ -278,11 +278,9 @@ app.Use(async (context, next) =>
 
         var mensagem =
             $"[{brasilHora:yyyy-MM-dd HH:mm:ss}] " +
-            $"IP: {ip} | " +
             $"{metodo} {caminho}{query} | " +
             $"Status: {status} | " +
-            $"Tempo: {tempo}ms | " +
-            $"User-Agent: {userAgent}";
+            $"Tempo: {tempo}ms | " ;
 
         if (status >= 500)
         {

@@ -227,10 +227,34 @@ app.UseAuthorization();
 
 app.Use(async (context, next) =>
 {
-    var brasilHora = DateTime.UtcNow.AddHours(-3);
+    var inicio = DateTime.UtcNow;
+    var cronometro = System.Diagnostics.Stopwatch.StartNew();
 
-    Console.WriteLine($"[{brasilHora:yyyy-MM-dd HH:mm:ss}] Requisição: {context.Request.Method} {context.Request.Path}");
-    await next();
+    try
+    {
+        await next();
+    }
+    finally
+    {
+        cronometro.Stop();
+
+        var brasilHora = inicio.AddHours(-3);
+
+        var ip = context.Connection.RemoteIpAddress?.ToString();
+
+        var metodo = context.Request.Method;
+        var caminho = context.Request.Path;
+        var status = context.Response.StatusCode;
+        var tempo = cronometro.ElapsedMilliseconds;
+
+        Console.WriteLine(
+            $"[{brasilHora:yyyy-MM-dd HH:mm:ss}] " +
+            $"IP: {ip} | " +
+            $"{metodo} {caminho} | " +
+            $"Status: {status} | " +
+            $"Tempo: {tempo}ms"
+        );
+    }
 });
 
 app.MapControllers();

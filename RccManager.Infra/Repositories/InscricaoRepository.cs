@@ -86,12 +86,14 @@ namespace RccManager.Infra.Repositories
             
         }
 
-        public Task<Inscricao> ConsultaInscricao(Guid eventoId, string cpf)
+        public async Task<Inscricao> ConsultaInscricao(Guid eventoId, string cpf)
         {
             var list = new List<string> { "pagamento_confirmado","isento"};
 
-            return context.Inscricoes.FirstOrDefaultAsync(x => x.EventoId == eventoId
-                && x.Cpf.Replace(".","").Replace("-","") == cpf && list.Contains(x.Status));
+            var ret =  context.Inscricoes.Where(x => x.EventoId == eventoId
+                && x.Cpf.Replace(".","").Replace("-","") == cpf ).OrderByDescending(x => x.CreatedAt);
+
+            return await ret.FirstOrDefaultAsync();
         }
     }
 }

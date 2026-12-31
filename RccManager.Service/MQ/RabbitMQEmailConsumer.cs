@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Mail;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
@@ -17,13 +18,13 @@ namespace RccManager.Service.MQ
     {
         private readonly RabbitMQConnection _rmq;
         private IChannel _channel;
-        private readonly IInscricaoRepository _inscricaoRepository;
+        private readonly IServiceScopeFactory _scopeFactory;
 
 
-        public RabbitMQEmailConsumer(RabbitMQConnection rmq, IInscricaoRepository inscricaoRepository)
+        public RabbitMQEmailConsumer(RabbitMQConnection rmq, IServiceScopeFactory scopeFactory)
         {
             _rmq = rmq;
-            _inscricaoRepository = inscricaoRepository;
+            _scopeFactory = scopeFactory;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -256,7 +257,17 @@ namespace RccManager.Service.MQ
                         "Variáveis de ambiente SMTP não configuradas corretamente");
                 }
 
-                var insc = await _inscricaoRepository.GetByCodigo(inscricao.CodigoInscricao);
+                Inscricao insc;
+
+                using (var scope = _scopeFactory.CreateScope())
+                {
+                    var inscricaoRepository = scope.ServiceProvider
+                        .GetRequiredService<IInscricaoRepository>();
+
+                     insc = await inscricaoRepository.GetByCodigo(inscricao.CodigoInscricao);
+                }
+
+                
 
                 var nomeOrganizacao = "Kerigma Eventos";
 

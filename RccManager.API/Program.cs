@@ -278,7 +278,7 @@ app.Use(async (context, next) =>
 
         var mensagem =
             $"[{brasilHora:yyyy-MM-dd HH:mm:ss}] " +
-            $"{metodo} {caminho}{query} | " +
+            $"{metodo} {caminho}| " +
             $"Status: {status} | " +
             $"Tempo: {tempo}ms | " ;
 
